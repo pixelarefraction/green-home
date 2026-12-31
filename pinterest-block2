@@ -1,0 +1,137 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>boardviewer</title>
+</head>
+<body>
+<!-- Rotating Pinterest board image. Edit the four settings below. -->
+<div class="pin-rotator">
+  <a target="_blank" rel="noopener"><img alt=""></a>
+  <p>Loading...</p>
+</div>
+
+<style>
+  html, body { margin: 0; background: transparent; }
+  .pin-rotator { position: relative; width: 100%; height: 100vh; overflow: hidden; }
+  .pin-rotator a { display: block; width: 100%; height: 100%; }
+  .pin-rotator img { display: block; width: 100%; height: 100%; opacity: 0; transition: opacity .6s; }
+  .pin-rotator img.on { opacity: 1; }
+  .pin-rotator p { position: absolute; inset: 0; margin: 0; padding: 24px; display: flex; align-items: center;
+    justify-content: center; text-align: center; font: 14px/1.5 sans-serif; color: #767676; pointer-events: none; }
+  .pin-rotator p:empty { display: none; }
+</style>
+
+<script>
+(function () {
+  // ---------- SETTINGS ----------
+  var BOARD = "https://www.pinterest.com/pixelarefraction/green-home/"; // your public board
+  var HOURS = .1;            // how often the image changes
+  var ORDER = "sequence";     // "random" or "sequence"
+  var FIT   = "fill";      // "cover" fills the block, "contain" shows the whole image
+  // ------------------------------
+
+  // If you host this file, you can also choose a board in its address: ?board=USERNAME/BOARD-NAME
+  var fromUrl = new URLSearchParams(location.search).get("board");
+  if (fromUrl) BOARD = fromUrl;
+
+  var root = document.querySelector(".pin-rotator:not([data-ready])");
+  root.setAttribute("data-ready", "1");
+  var link = root.querySelector("a"), img = root.querySelector("img"), note = root.querySelector("p");
+  img.style.objectFit = FIT;
+
+  var parts = BOARD.replace(/^(https?:\/\/)?([\w-]+\.)*pinterest\.[a-z.]+\//i, "")
+    .split(/[?#]/)[0].split("/").filter(Boolean);
+  var period = HOURS * 3600 * 1000, pins = [], shownSlot = null, loading = false;
+
+  function say(text) { note.textContent = text; }
+
+  // Pinterest's widget feed: the newest pins (up to 50) of a public board.
+  function load(done) {
+    if (loading) return;
+    loading = true;
+    var name = "pinRotator" + Math.random().toString(36).slice(2);
+    var s = document.createElement("script"), finished = false;
+    function finish(list) {
+      if (finished) return;
+      finished = true;
+      loading = false;
+      clearTimeout(timer);
+      window[name] = function () {};   // a late reply is ignored
+      s.remove();
+      done(list);
+    }
+    window[name] = function (r) { finish((r && r.data && r.data.pins) || []); };
+    var timer = setTimeout(function () { finish([]); }, 15000);
+    s.onerror = function () { finish([]); };
+    s.src = "https://widgets.pinterest.com/v3/pidgets/boards/" +
+      parts.slice(0, 2).map(function (p) { try { p = decodeURIComponent(p); } catch (e) {} return encodeURIComponent(p); }).join("/") +
+      "/pins/?callback=" + name;
+    document.head.appendChild(s);
+  }
+
+  function smallUrl(pin) {
+    var sizes = pin.images || {}, key = Object.keys(sizes)[0];
+    return key ? sizes[key].url : "";
+  }
+
+  // The same time slot always gives the same image, so a refresh does not change it.
+  // Random mode shuffles the whole board, then reshuffles once every pin has been shown.
+  function pick(slot) {
+    var n = pins.length, pos = slot % n;
+    if (ORDER !== "random") return pins[pos];
+    var seed = Math.floor(slot / n) + 1, order = pins.slice();
+    function rand() {
+      seed = (seed + 0x9E3779B9) | 0;
+      var t = Math.imul(seed ^ (seed >>> 15), 1 | seed);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    }
+    for (var i = n - 1; i > 0; i--) {
+      var j = Math.floor(rand() * (i + 1)), x = order[i];
+      order[i] = order[j]; order[j] = x;
+    }
+    return order[pos];
+  }
+
+  function show(pin) {
+    var small = smallUrl(pin), large = small.replace(/\/\d+x\d*\//, "/736x/");
+    var next = new Image();
+    next.onload = function () {
+      img.classList.remove("on");
+      setTimeout(function () {
+        img.src = next.src;
+        img.alt = (pin.description || "Pinterest image").trim();
+        link.href = "https://www.pinterest.com/pin/" + encodeURIComponent(pin.id) + "/";
+        img.classList.add("on");
+        say("");
+      }, img.src ? 600 : 0);
+    };
+    next.onerror = function () {
+      if (next.src !== small) next.src = small;
+      else if (!img.src) say("This image could not be loaded.");
+    };
+    next.src = large;
+  }
+
+  function tick() {
+    var slot = Math.floor(Date.now() / period);
+    if (slot === shownSlot) return;
+    load(function (list) {
+      list = list.filter(smallUrl);
+      if (list.length) pins = list;    // keep the old list if a refresh fails
+      if (!pins.length) return say("Could not load this board. Check that the address is right and the board is public.");
+      shownSlot = slot;
+      show(pick(slot));
+    });
+  }
+
+  if (parts.length < 2 || parts[0] === "USERNAME") return say("Add your Pinterest board address in the settings.");
+  tick();
+  setInterval(tick, 60000);            // also catches up after the computer sleeps
+  document.addEventListener("visibilitychange", function () { if (!document.hidden) tick(); });
+})();
+</script>
+</body>
+</html>
