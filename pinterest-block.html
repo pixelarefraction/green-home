@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>boardviewer</title>
+<title>Vision board</title>
 </head>
 <body>
-<!-- Rotating Pinterest board image. Edit the four settings below. -->
+<!-- Rotating Pinterest board image. Edit the settings below. -->
 <div class="pin-rotator">
   <a target="_blank" rel="noopener"><img alt=""></a>
   <p>Loading...</p>
@@ -15,8 +15,9 @@
 <style>
   html, body { margin: 0; background: transparent; }
   .pin-rotator { position: relative; width: 100%; height: 100vh; overflow: hidden; }
-  .pin-rotator a { display: block; width: 100%; height: 100%; }
-  .pin-rotator img { display: block; width: 100%; height: 100%; opacity: 0; transition: opacity .6s; }
+  .pin-rotator a { display: block; box-sizing: border-box; width: 100%; height: 100%; }
+  /* contain = always the whole image, never stretched or cropped */
+  .pin-rotator img { display: block; width: 100%; height: 100%; object-fit: contain !important; opacity: 0; transition: opacity .6s; }
   .pin-rotator img.on { opacity: 1; }
   .pin-rotator p { position: absolute; inset: 0; margin: 0; padding: 24px; display: flex; align-items: center;
     justify-content: center; text-align: center; font: 14px/1.5 sans-serif; color: #767676; pointer-events: none; }
@@ -29,7 +30,8 @@
   var BOARD = "https://www.pinterest.com/pixelarefraction/green-home/"; // your public board
   var HOURS = .2;            // how often the image changes
   var ORDER = "random";     // "random" or "sequence"
-  var FIT   = "fill";      // "cover" fills the block, "contain" shows the whole image
+  var PADDING = 12;              // minimum space around the image, in pixels
+  var BACKGROUND = "transparent"; // color of the padding, e.g. "#ffffff" or "#191919"
   // ------------------------------
 
   // If you host this file, you can also choose a board in its address: ?board=USERNAME/BOARD-NAME
@@ -39,7 +41,8 @@
   var root = document.querySelector(".pin-rotator:not([data-ready])");
   root.setAttribute("data-ready", "1");
   var link = root.querySelector("a"), img = root.querySelector("img"), note = root.querySelector("p");
-  img.style.objectFit = FIT;
+  link.style.padding = (parseFloat(PADDING) || 0) + "px";
+  root.style.background = BACKGROUND;
 
   var parts = BOARD.replace(/^(https?:\/\/)?([\w-]+\.)*pinterest\.[a-z.]+\//i, "")
     .split(/[?#]/)[0].split("/").filter(Boolean);
